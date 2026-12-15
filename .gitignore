@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.venv/
+model.pt
+metrics.json
+*.log
+data/*.csv
