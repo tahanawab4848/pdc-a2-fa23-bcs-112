@@ -13,7 +13,12 @@ from torchvision import models, transforms
 
 STUDENT_ID = "FA23-BCS-112"
 ROOT = Path("/kaggle/working")
-FOOD = next((p for p in [Path("/kaggle/input/food-101"), Path("/kaggle/input/food101/food-101")] if (p / "meta").exists()), Path("/kaggle/input/food-101"))
+_food_candidates = [
+    Path("/kaggle/input/food-101"),
+    Path("/kaggle/input/food-101/food-101"),
+    Path("/kaggle/input/food101/food-101"),
+]
+FOOD = next((p for p in _food_candidates if (p / "meta").exists()), _food_candidates[0])
 CLASSES = [line.strip() for line in (FOOD / "meta/classes.txt").open() if line.strip()]
 CLASS_INDEX = {name: index for index, name in enumerate(CLASSES)}
 
