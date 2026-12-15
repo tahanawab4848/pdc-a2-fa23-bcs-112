@@ -48,6 +48,22 @@ def read_ids(path):
     return [line.strip() for line in Path(path).open() if line.strip()]
 
 
+def ensure_splits():
+    train_path, test_path = ROOT / "train.txt", ROOT / "test.txt"
+    if train_path.exists() and test_path.exists():
+        return train_path, test_path
+    train, test = [], []
+    for class_index, class_name in enumerate(sorted(CLASSES)):
+        ids = [f"{class_name}/{p.stem}" for p in (image_root() / class_name).glob("*.jpg")]
+        random.Random(1552152090 * 1000 + class_index).shuffle(ids)
+        train_end, test_end = round(len(ids) * 0.70), round(len(ids) * 0.90)
+        train.extend(ids[:train_end])
+        test.extend(ids[train_end:test_end])
+    train_path.write_text("\n".join(train) + "\n")
+    test_path.write_text("\n".join(test) + "\n")
+    return train_path, test_path
+
+
 def batch_ids():
     paths = sorted(Path("/kaggle/input").glob("**/batch_*.csv"))
     if not paths:
@@ -74,8 +90,9 @@ def main():
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     gpu_count = torch.cuda.device_count()
     print(f"GPU count: {gpu_count}")
-    train_ids = read_ids(ROOT / "train.txt")
-    test_ids = read_ids(ROOT / "test.txt")
+    train_path, test_path = ensure_splits()
+    train_ids = read_ids(train_path)
+    test_ids = read_ids(test_path)
     new_ids, batch_name = batch_ids()
     checkpoint_path = ROOT / "model.pt"
     metrics_path = ROOT / "metrics.json"

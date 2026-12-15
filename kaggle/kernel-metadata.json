@@ -1,5 +1,5 @@
 {
-  "id": "tahanawab1234/food101-fa23-bcs-112",
+  "id": "muhammadtahanawab/food101-fa23-bcs-112",
   "title": "Food101 FA23-BCS-112",
   "code_file": "train.py",
   "language": "python",
@@ -9,8 +9,8 @@
   "enable_internet": true,
   "dataset_sources": [
     "dansbecker/food-101",
-    "tahanawab1234/food101-fa23-bcs-112-batches",
-    "tahanawab1234/food101-fa23-bcs-112-checkpoint"
+    "muhammadtahanawab/food101-fa23-bcs-112-batches",
+    "muhammadtahanawab/food101-fa23-bcs-112-checkpoint"
   ],
   "output_dir": "/kaggle/working"
 }
