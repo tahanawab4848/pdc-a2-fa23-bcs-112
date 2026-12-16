@@ -7,3 +7,4 @@ metrics.json
 *.zip
 *.log
 data/*.csv
+tmp/

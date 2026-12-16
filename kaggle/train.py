@@ -2,6 +2,7 @@ import csv
 import json
 import os
 import random
+import shutil
 import time
 from pathlib import Path
 
@@ -81,6 +82,21 @@ def batch_ids():
     return [row["image_id"] for row in rows], path.stem
 
 
+def restore_checkpoint(root):
+    """Copy the newest checkpoint dataset files into the kernel output folder."""
+    checkpoint = root / "model.pt"
+    metrics = root / "metrics.json"
+    if not checkpoint.exists():
+        candidates = sorted(Path("/kaggle/input").glob("**/model.pt"))
+        if candidates:
+            shutil.copy2(candidates[-1], checkpoint)
+    if not metrics.exists():
+        candidates = sorted(Path("/kaggle/input").glob("**/metrics.json"))
+        if candidates:
+            shutil.copy2(candidates[-1], metrics)
+    return checkpoint, metrics
+
+
 def evaluate(model, loader, device):
     model.eval()
     correct = total = 0
@@ -102,8 +118,7 @@ def main():
     train_ids = read_ids(train_path)
     test_ids = read_ids(test_path)
     new_ids, batch_name = batch_ids()
-    checkpoint_path = ROOT / "model.pt"
-    metrics_path = ROOT / "metrics.json"
+    checkpoint_path, metrics_path = restore_checkpoint(ROOT)
     old_metrics = json.loads(metrics_path.read_text()) if metrics_path.exists() else None
     if old_metrics and new_ids:
         random.seed(1552152090)
