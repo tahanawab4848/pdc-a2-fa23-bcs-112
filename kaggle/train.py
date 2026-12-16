@@ -18,6 +18,7 @@ _food_candidates = [
     Path("/kaggle/input/food-101/food-101"),
     Path("/kaggle/input/food101/food-101"),
     Path("/kaggle/input/datasets/dansbecker/food-101/food-101"),
+    Path("/kaggle/input/datasets/dansbecker/food-101/food-101/food-101"),
 ]
 FOOD = next((p for p in _food_candidates if (p / "meta").exists()), _food_candidates[0])
 CLASSES = [line.strip() for line in (FOOD / "meta/classes.txt").open() if line.strip()]
