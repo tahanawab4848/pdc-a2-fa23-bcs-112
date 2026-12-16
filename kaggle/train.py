@@ -86,7 +86,8 @@ def evaluate(model, loader, device):
     correct = total = 0
     with torch.inference_mode():
         for images, labels in loader:
-            outputs = model(images.to(device))
+            with torch.autocast(device_type="cuda", enabled=device.type == "cuda"):
+                outputs = model(images.to(device, non_blocking=True))
             correct += (outputs.argmax(1).cpu() == labels).sum().item()
             total += labels.numel()
     return correct / max(total, 1)
@@ -120,16 +121,26 @@ def main():
     if gpu_count > 1:
         model = nn.DataParallel(model)
 
-    loader = DataLoader(FoodIds(train_ids, train_transform), batch_size=64, shuffle=True, num_workers=4, pin_memory=True)
-    test_loader = DataLoader(FoodIds(test_ids, eval_transform), batch_size=128, shuffle=False, num_workers=4, pin_memory=True)
+    loader = DataLoader(
+        FoodIds(train_ids, train_transform), batch_size=128, shuffle=True,
+        num_workers=8, pin_memory=True, persistent_workers=True, prefetch_factor=4,
+    )
+    test_loader = DataLoader(
+        FoodIds(test_ids, eval_transform), batch_size=256, shuffle=False,
+        num_workers=8, pin_memory=True, persistent_workers=True, prefetch_factor=4,
+    )
     optimizer = torch.optim.AdamW(model.parameters(), lr=2e-4 if old_metrics else 1e-4)
     loss_fn = nn.CrossEntropyLoss()
+    scaler = torch.amp.GradScaler("cuda", enabled=device.type == "cuda")
     for epoch in range(epochs):
         model.train()
         for images, labels in loader:
             optimizer.zero_grad(set_to_none=True)
-            loss_fn(model(images.to(device)), labels.to(device)).backward()
-            optimizer.step()
+            with torch.autocast(device_type="cuda", enabled=device.type == "cuda"):
+                loss = loss_fn(model(images.to(device, non_blocking=True)), labels.to(device, non_blocking=True))
+            scaler.scale(loss).backward()
+            scaler.step(optimizer)
+            scaler.update()
         print(f"epoch={epoch + 1}/{epochs} accuracy={evaluate(model, test_loader, device):.4f}")
 
     accuracy = evaluate(model, test_loader, device)
