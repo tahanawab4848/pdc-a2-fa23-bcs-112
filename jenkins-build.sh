@@ -18,6 +18,8 @@ echo "Batch detected: $batch"
 : "${KAGGLE_KERNEL_ID:?Set KAGGLE_KERNEL_ID to the Kaggle kernel slug}"
 : "${DOCKERHUB_REPO:?Set DOCKERHUB_REPO to the public image repository}"
 : "${APP_URL:?Set APP_URL to the running app URL, e.g. http://127.0.0.1:8000}"
+: "${DOCKERHUB_USERNAME:?Set DOCKERHUB_USERNAME to the Docker Hub username}"
+: "${DOCKERHUB_TOKEN:?Inject DOCKERHUB_TOKEN as a Jenkins secret text credential}"
 
 batch_dir="$WORKSPACE/.jenkins-batch"
 rm -rf "$batch_dir"
@@ -62,6 +64,14 @@ cp "$output/metrics.json" "$WORKSPACE/metrics.json"
 if [[ ! -f "$WORKSPACE/model.onnx" ]]; then
   python tools/export_onnx.py "$WORKSPACE/model.pt" "$WORKSPACE/model.onnx"
 fi
+python - "${BUILD_NUMBER:-manual}" <<'PY'
+import json
+import sys
+path = "metrics.json"
+data = json.load(open(path))
+data["model_version"] = f"build-{sys.argv[1]}"
+json.dump(data, open(path, "w"), indent=2)
+PY
 
 old_accuracy="$(curl -fsS "$APP_URL/accuracy" | python -c 'import json,sys; print(float(json.load(sys.stdin).get("accuracy",0)))' || echo 0)"
 new_accuracy="$(python -c 'import json; print(float(json.load(open("metrics.json"))["accuracy"]))')"
@@ -81,7 +91,14 @@ else
   exit "$result"
 fi
 
-kaggle datasets version -p "$output" -m "checkpoint ${BUILD_NUMBER:-manual}" --dir-mode zip
+checkpoint_dir="$WORKSPACE/.checkpoint-dataset"
+rm -rf "$checkpoint_dir"
+mkdir -p "$checkpoint_dir"
+cp "$WORKSPACE/model.pt" "$WORKSPACE/metrics.json" "$WORKSPACE/model.onnx" "$checkpoint_dir/"
+cat > "$checkpoint_dir/dataset-metadata.json" <<EOF
+{"title":"Food101 FA23-BCS-112 checkpoint","id":"$KAGGLE_CHECKPOINT_DATASET","licenses":[{"name":"CC0-1.0"}]}
+EOF
+kaggle datasets version -p "$checkpoint_dir" -m "checkpoint ${BUILD_NUMBER:-manual}" --dir-mode zip
 docker login -u "$DOCKERHUB_USERNAME" --password-stdin <<<"$DOCKERHUB_TOKEN"
 docker build -t "$DOCKERHUB_REPO:latest" -t "$DOCKERHUB_REPO:build-${BUILD_NUMBER:-manual}" .
 docker push "$DOCKERHUB_REPO:latest"
