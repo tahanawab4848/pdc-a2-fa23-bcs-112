@@ -2,6 +2,9 @@ __pycache__/
 *.pyc
 .venv/
 model.pt
+model.onnx
+export_onnx.py
 metrics.json
+*.zip
 *.log
 data/*.csv

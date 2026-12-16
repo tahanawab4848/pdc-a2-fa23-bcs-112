@@ -1,0 +1,4 @@
+.git
+model.pt
+export_onnx.py
+*.zip
