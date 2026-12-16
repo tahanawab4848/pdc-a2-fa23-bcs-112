@@ -4,7 +4,7 @@ from pathlib import Path
 
 import numpy as np
 import onnxruntime as ort
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, render_template, request
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -29,6 +29,11 @@ def preprocess(image):
 
 
 app = Flask(__name__)
+
+
+@app.get("/")
+def home():
+    return render_template("index.html")
 
 
 @app.get("/accuracy")

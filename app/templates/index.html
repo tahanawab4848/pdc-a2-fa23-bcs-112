@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10231d">
+  <title>FoodLens — Food-101 Classifier</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <main class="page-shell">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="FoodLens home"><span class="brand-mark">F</span> foodlens</a>
+      <span class="model-tag"><span class="status-dot"></span> MODEL ONLINE</span>
+    </header>
+
+    <section class="hero">
+      <p class="eyebrow">COMPUTER VISION · FOOD-101</p>
+      <h1>What’s on<br><em>your plate?</em></h1>
+      <p class="intro">Drop in a food photo and let the ResNet-50 classifier take its best guess.</p>
+
+      <form id="upload-form" class="upload-card">
+        <input id="image-input" name="image" type="file" accept="image/*" hidden>
+        <button id="drop-zone" class="drop-zone" type="button" aria-label="Choose or drop a food image">
+          <span class="upload-icon" aria-hidden="true">↑</span>
+          <span class="drop-title">Drop your image here</span>
+          <span class="drop-subtitle">or <span class="browse">browse files</span> · JPG, PNG, WEBP</span>
+        </button>
+        <div id="preview-wrap" class="preview-wrap" hidden>
+          <img id="preview" alt="Selected food image preview">
+          <div class="preview-info"><span id="file-name"></span><button id="clear-image" class="clear-button" type="button">Remove</button></div>
+        </div>
+        <button id="analyze-button" class="analyze-button" type="submit" disabled>Analyze image <span aria-hidden="true">↗</span></button>
+        <p id="message" class="message" role="status" aria-live="polite"></p>
+        <section id="result" class="result" aria-live="polite" hidden>
+          <p class="result-label">BEST MATCH</p>
+          <h2 id="prediction"></h2>
+          <div class="confidence-row"><span>Confidence</span><strong id="confidence"></strong></div>
+          <div class="meter"><span id="meter-fill"></span></div>
+        </section>
+      </form>
+      <p class="privacy-note"><span aria-hidden="true">◈</span> Your image is analyzed for this prediction and isn’t stored.</p>
+    </section>
+
+    <section class="stats" aria-label="Model details">
+      <div><span class="stat-value" id="accuracy">—</span><span class="stat-label">TEST ACCURACY</span></div>
+      <div><span class="stat-value">101</span><span class="stat-label">FOOD CATEGORIES</span></div>
+      <div><span class="stat-value">ResNet-50</span><span class="stat-label">MODEL ARCHITECTURE</span></div>
+    </section>
+    <footer><span>PARALLEL &amp; DISTRIBUTED COMPUTING</span><span>FA23-BCS-112</span></footer>
+  </main>
+  <script>
+    const input = document.querySelector('#image-input');
+    const dropZone = document.querySelector('#drop-zone');
+    const form = document.querySelector('#upload-form');
+    const submit = document.querySelector('#analyze-button');
+    const message = document.querySelector('#message');
+    const previewWrap = document.querySelector('#preview-wrap');
+    const result = document.querySelector('#result');
+    let selectedFile;
+
+    function chooseFile(file) {
+      if (!file || !file.type.startsWith('image/')) { message.textContent = 'Please choose an image file.'; return; }
+      selectedFile = file;
+      document.querySelector('#preview').src = URL.createObjectURL(file);
+      document.querySelector('#file-name').textContent = file.name;
+      previewWrap.hidden = false;
+      dropZone.hidden = true;
+      submit.disabled = false;
+      message.textContent = '';
+      result.hidden = true;
+    }
+
+    dropZone.addEventListener('click', () => input.click());
+    input.addEventListener('change', () => chooseFile(input.files[0]));
+    document.querySelector('#clear-image').addEventListener('click', () => {
+      selectedFile = undefined; input.value = ''; previewWrap.hidden = true; dropZone.hidden = false;
+      submit.disabled = true; result.hidden = true; message.textContent = '';
+    });
+    for (const eventName of ['dragenter', 'dragover']) dropZone.addEventListener(eventName, event => { event.preventDefault(); dropZone.classList.add('dragging'); });
+    for (const eventName of ['dragleave', 'drop']) dropZone.addEventListener(eventName, event => { event.preventDefault(); dropZone.classList.remove('dragging'); });
+    dropZone.addEventListener('drop', event => chooseFile(event.dataTransfer.files[0]));
+
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (!selectedFile) return;
+      submit.disabled = true; submit.classList.add('loading'); submit.innerHTML = 'Analyzing <span class="spinner"></span>';
+      message.textContent = 'Taking a look at your image…'; result.hidden = true;
+      try {
+        const data = new FormData(); data.append('image', selectedFile);
+        const response = await fetch('/predict', { method: 'POST', body: data });
+        const prediction = await response.json();
+        if (!response.ok) throw new Error(prediction.error || 'Prediction failed.');
+        const confidence = Math.round(prediction.confidence * 100);
+        document.querySelector('#prediction').textContent = prediction.label.replaceAll('_', ' ');
+        document.querySelector('#confidence').textContent = `${confidence}%`;
+        document.querySelector('#meter-fill').style.width = `${confidence}%`;
+        result.hidden = false; message.textContent = '';
+      } catch (error) { message.textContent = error.message || 'Could not reach the classifier. Please try again.'; }
+      finally { submit.disabled = !selectedFile; submit.classList.remove('loading'); submit.innerHTML = 'Analyze image <span aria-hidden="true">↗</span>'; }
+    });
+
+    fetch('/accuracy').then(response => response.json()).then(data => {
+      document.querySelector('#accuracy').textContent = `${(data.accuracy * 100).toFixed(1)}%`;
+    }).catch(() => { document.querySelector('#accuracy').textContent = '—'; });
+  </script>
+</body>
+</html>
